@@ -17,7 +17,7 @@ parser.add_argument('--max-epoch', default=8, type=int)
 parser.add_argument('--model-path', default='model/model_ucf.pth')
 parser.add_argument('--use-checkpoint', default=False, type=bool)
 parser.add_argument('--checkpoint-path', default='model/checkpoint.pth')
-parser.add_argument('--batch-size', default=64, type=int)
+parser.add_argument('--batch-size', default=32, type=int)
 parser.add_argument('--train-list', default='./list/ucf_CLIP_rgb.csv')
 parser.add_argument('--test-list', default='./list/ucf_CLIP_rgbtest.csv')
 parser.add_argument('--gt-path', default='./list/gt_ucf.npy')
@@ -33,3 +33,9 @@ parser.add_argument('--gatelr_rate', default=5.0, type=float)
 
 
 
+
+# Lightweight hierarchical local/global prototype memories
+parser.add_argument('--memory-local-slots', default=16, type=int)
+parser.add_argument('--memory-global-slots', default=32, type=int)
+parser.add_argument('--memory-num-heads', default=8, type=int)
+parser.add_argument('--memory-residual-init', default=0.05, type=float)
