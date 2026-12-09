@@ -33,3 +33,9 @@ parser.add_argument('--res_alpha', default=0.1, type=float)
 parser.add_argument('--gatelr_rate', default=0.5, type=float)
 
 
+
+# Lightweight hierarchical local/global prototype memories
+parser.add_argument('--memory-local-slots', default=16, type=int)
+parser.add_argument('--memory-global-slots', default=32, type=int)
+parser.add_argument('--memory-num-heads', default=8, type=int)
+parser.add_argument('--memory-residual-init', default=0.05, type=float)
