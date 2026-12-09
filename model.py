@@ -6,6 +6,7 @@ import torch.nn.functional as F
 from torch import nn
 from clip import clip
 from utils.layers import GraphConvolution, DistanceAdj
+from utils.hierarchical_memory import HierarchicalMemoryBank
 
 
 class LGTExpertScale(nn.Module):
@@ -152,7 +153,11 @@ class MoeClipVAD(nn.Module):
                  prompt_prefix: int,
                  prompt_postfix: int,
                  moe_res_alpha: float,
-                 device):
+                 device,
+                 memory_local_slots: int = 16,
+                 memory_global_slots: int = 32,
+                 memory_num_heads: int = 8,
+                 memory_residual_init: float = 0.05):
         super().__init__()
 
         self.num_class = num_class
@@ -180,6 +185,15 @@ class MoeClipVAD(nn.Module):
         self.expert_s3 = LGTExpertScale(visual_width, visual_layers, visual_head,
                                         attn_window=self.attn_window,
                                         base_length=self.visual_length, scale=3)
+
+        # Three private scale memories + one per-video shared global memory.
+        self.hierarchical_memory = HierarchicalMemoryBank(
+            feature_dim=visual_width,
+            local_slots=memory_local_slots,
+            global_slots=memory_global_slots,
+            num_heads=memory_num_heads,
+            residual_init=memory_residual_init,
+        )
 
         self.moe_gate = nn.Sequential(OrderedDict([
             ("fc1", nn.Linear(visual_width * 3, visual_width)),
@@ -297,8 +311,16 @@ class MoeClipVAD(nn.Module):
         y2 = self._upsample_to_T(y2_coarse, scale=2, T=T)        # [B,T,D]
 
         # --- s=3
-        x3_in, len4 = self._downsample_mean(images, lengths, scale=3)    # [B,T/4,D], [B]
-        y3_coarse = self.expert_s3(x3_in, len4)                         # [B,T/4,D]
+        x3_in, len3 = self._downsample_mean(images, lengths, scale=3)    # [B,ceil(T/3),D], [B]
+        y3_coarse = self.expert_s3(x3_in, len3)                         # [B,ceil(T/3),D]
+
+        # Hierarchical memory: local retrieval at each scale, followed by
+        # cross-scale aggregation into a shared global memory and read-back.
+        y1, y2_coarse, y3_coarse = self.hierarchical_memory(
+            y1, y2_coarse, y3_coarse, len1, len2, len3
+        )
+
+        y2 = self._upsample_to_T(y2_coarse, scale=2, T=T)        # [B,T,D]
         y3 = self._upsample_to_T(y3_coarse, scale=3, T=T)        # [B,T,D]
 
         def ln(t):
