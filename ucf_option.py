@@ -33,3 +33,10 @@ parser.add_argument('--gatelr_rate', default=5.0, type=float)
 
 
 
+
+# DSANet-inspired self-guided normality modeling
+parser.add_argument('--sgnm-num-prototypes', type=int, default=16)
+parser.add_argument('--sgnm-decoder-depth', type=int, default=8)
+parser.add_argument('--sgnm-normal-selection-ratio', type=float, default=0.8)
+parser.add_argument('--sgnm-gather-weight', type=float, default=1.0)
+parser.add_argument('--sgnm-consistency-weight', type=float, default=1.0)
