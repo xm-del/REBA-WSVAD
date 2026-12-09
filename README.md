@@ -88,3 +88,49 @@ If you find this repository useful for your research, please consider citing our
 
 
 
+
+
+## Experimental branch: hierarchical local/global memory experts
+
+Branch: `exp/hierarchical-memory-experts`
+
+This branch is based on the REBA main branch (not the separate DSANet-SGNM
+experiment). It preserves the three temporal-scale experts and the original
+MoE residual gate, and adds:
+
+- One learnable 16-slot local prototype memory for each scale expert.
+- One shared 32-slot global memory that aggregates the three local memories
+  and valid-length per-video summaries.
+- Global-memory retrieval back into each scale before the original MoE fusion.
+
+Memory slots are trained end-to-end by the existing weakly supervised REBA
+objectives. Padded positions are excluded from branch summaries and memory
+residual updates. The initial residual contribution is small (0.05) so the
+new path starts as a gentle feature refinement.
+
+### UCF-Crime training (RTX 3090 24 GB starting configuration)
+
+The UCF training loader concatenates one normal batch and one anomaly batch.
+Therefore `--batch-size 32` means an effective model batch of 64 videos.
+The default for this branch is set to 32 to reduce peak activation memory.
+
+```bash
+conda activate reba
+cd /path/to/REBA-WSVAD
+python ucf_train.py --batch-size 32
+```
+
+Default memory settings: 16 local slots per expert, 32 global slots,
+8 aggregation heads, residual initialization 0.05. They can be changed with
+`--memory-local-slots`, `--memory-global-slots`, `--memory-num-heads`,
+and `--memory-residual-init`.
+
+Run inference with:
+
+```bash
+python ucf_test.py
+```
+
+This is a research experiment and has not yet been validated by a full GPU
+training run. Use a fresh checkpoint; checkpoints from the unmodified REBA
+or DSANet-SGNM branch do not contain the new memory parameters.
