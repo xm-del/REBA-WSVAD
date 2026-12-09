@@ -88,3 +88,26 @@ If you find this repository useful for your research, please consider citing our
 
 
 
+
+
+## REBA + DSANet SGNM experimental branch
+
+This branch adds a DSANet-inspired Self-Guided Normality Modeling (SGNM) branch to REBA.
+The original residual MoE experts, gate, and bidirectional video-text alignment are retained.
+SGNM selects low-anomaly-score clips within each video's valid length, aggregates per-video
+normal prototypes, and reconstructs clip features using prototype-guided attention.
+
+### Training
+Use fresh checkpoints because SGNM introduces new trainable parameters:
+- UCF-Crime: `python ucf_train.py`
+- XD-Violence: `python xd_train.py`
+
+SGNM defaults: 16 prototypes, 8 decoder blocks, and a 0.8 normal-selection ratio.
+Tune with `--sgnm-num-prototypes`, `--sgnm-decoder-depth`, and
+`--sgnm-normal-selection-ratio`. The prototype gather and reconstruction-consistency
+loss weights are configurable with `--sgnm-gather-weight` and
+`--sgnm-consistency-weight`.
+
+The branch is an experimental integration; run dataset-specific training and ablations
+before making performance claims. It is not a drop-in compatible replacement for
+pretrained REBA checkpoints.
