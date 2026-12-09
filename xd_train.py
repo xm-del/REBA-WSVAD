@@ -9,6 +9,7 @@ import random
 from copy import deepcopy
 
 from model import MoeClipVAD
+from utils.sgnm import sgnm_consistency_loss
 from xd_test import test
 from utils.dataset import XDDataset
 from utils.tools import get_prompt_text, get_batch_label
@@ -133,13 +134,19 @@ def train(model, train_loader, test_loader, args, label_map: dict, device):
             feat_lengths = feat_lengths.to(device)
             text_labels = get_batch_label(text_labels, prompt_text, label_map).to(device)
 
-            text_features, logits1, logits2 = model(visual_feat, None, prompt_text, feat_lengths)
+            text_features, logits1, logits2, sgnm = model(visual_feat, None, prompt_text, feat_lengths, return_sgnm=True)
 
             loss1 = CLAS2(logits1, text_labels, feat_lengths, device)
             loss2 = CLASM(logits2, text_labels, feat_lengths, device)
             align_loss = bidir(visual_feat, logits1, feat_lengths, text_features, text_labels)
 
-            loss = loss1 + loss2 + args.align_coef * align_loss
+            g_loss = sgnm['g_loss']
+            consistency_loss = sgnm_consistency_loss(
+                logits1, sgnm['original_features'], sgnm['reconstructed_features'], feat_lengths
+            )
+            loss = (loss1 + loss2 + args.align_coef * align_loss
+                    + args.sgnm_gather_weight * g_loss
+                    + args.sgnm_consistency_weight * consistency_loss)
 
             optimizer.zero_grad()
             loss.backward()
@@ -217,6 +224,6 @@ if __name__ == '__main__':
     test_dataset = XDDataset(args.visual_length, args.test_list, True, label_map)
     test_loader = DataLoader(test_dataset, batch_size=1, shuffle=False)
 
-    model = MoeClipVAD(args.classes_num, args.embed_dim, args.visual_length, args.visual_width, args.visual_head, args.visual_layers, args.attn_window, args.prompt_prefix, args.prompt_postfix, args.res_alpha,device)
+    model = MoeClipVAD(args.classes_num, args.embed_dim, args.visual_length, args.visual_width, args.visual_head, args.visual_layers, args.attn_window, args.prompt_prefix, args.prompt_postfix, args.res_alpha, device, args.sgnm_num_prototypes, args.sgnm_decoder_depth, args.sgnm_normal_selection_ratio)
     train(model, train_loader, test_loader, args, label_map, device)
 
