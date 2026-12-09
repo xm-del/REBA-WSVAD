@@ -6,6 +6,7 @@ import torch.nn.functional as F
 from torch import nn
 from clip import clip
 from utils.layers import GraphConvolution, DistanceAdj
+from utils.sgnm import SGNM, sgnm_consistency_loss
 
 
 class LGTExpertScale(nn.Module):
@@ -152,7 +153,11 @@ class MoeClipVAD(nn.Module):
                  prompt_prefix: int,
                  prompt_postfix: int,
                  moe_res_alpha: float,
-                 device):
+                 device,
+                 sgnm_num_prototypes: int = 16,
+                 sgnm_decoder_depth: int = 8,
+                 sgnm_normal_selection_ratio: float = 0.8,
+                 sgnm_enabled: bool = True):
         super().__init__()
 
         self.num_class = num_class
@@ -164,6 +169,15 @@ class MoeClipVAD(nn.Module):
         self.prompt_postfix = prompt_postfix
         self.moe_res_alpha = moe_res_alpha
         self.device = device
+        self.sgnm_enabled = sgnm_enabled
+        self.video_anomaly_refiner = SGNM(
+            feature_dim=visual_width,
+            num_prototypes=sgnm_num_prototypes,
+            num_heads=8,
+            extractor_depth=1,
+            decoder_depth=sgnm_decoder_depth,
+            normal_selection_ratio=sgnm_normal_selection_ratio,
+        ) if sgnm_enabled else None
 
         self.gelu = QuickGELU()
 
@@ -354,7 +368,7 @@ class MoeClipVAD(nn.Module):
 
         return text_features
 
-    def forward(self, visual, padding_mask, text, lengths):
+    def forward(self, visual, padding_mask, text, lengths, return_sgnm=False):
         visual_features = self.encode_video(visual, padding_mask, lengths)
         logits1 = self.classifier(visual_features + self.mlp2(visual_features))
 
@@ -375,5 +389,12 @@ class MoeClipVAD(nn.Module):
         text_features_norm = text_features_norm.permute(0, 2, 1)
         logits2 = visual_features_norm @ text_features_norm.type(visual_features_norm.dtype) / 0.07
 
+        if return_sgnm and self.video_anomaly_refiner is not None:
+            reconstructed, gather_loss = self.video_anomaly_refiner(visual_features, logits1, lengths)
+            return text_features_ori, logits1, logits2, {
+                'original_features': visual_features,
+                'reconstructed_features': reconstructed,
+                'g_loss': gather_loss,
+            }
         return text_features_ori, logits1, logits2
     
