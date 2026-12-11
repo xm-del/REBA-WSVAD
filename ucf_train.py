@@ -49,8 +49,9 @@ def train(model, normal_loader, anomaly_loader, testloader, args, label_map, dev
     bidir = BiDirAlign(visual_width=args.visual_width, embed_dim=args.embed_dim, attn_tau=0.1, init_tau=0.07).to(device)
 
     # optimizer = torch.optim.AdamW(list(model.parameters()) + list(bidir.parameters()), lr=args.lr)
-    gate_params = [p for n, p in model.named_parameters() if n.startswith("moe_gate.")]
-    base_params = [p for n, p in model.named_parameters() if not n.startswith("moe_gate.")]
+    task_gate_prefixes = ("moe_gate.", "task_aware_gate.")
+    gate_params = [p for n, p in model.named_parameters() if n.startswith(task_gate_prefixes)]
+    base_params = [p for n, p in model.named_parameters() if not n.startswith(task_gate_prefixes)]
 
     optimizer = torch.optim.AdamW(
         [
