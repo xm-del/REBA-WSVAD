@@ -88,3 +88,7 @@ If you find this repository useful for your research, please consider citing our
 
 
 
+
+## Task-Aware MoE Extension
+
+This branch includes a text-guided task-aware router for the multi-scale residual experts. See [TASK_AWARE_MOE.md](TASK_AWARE_MOE.md) for the architecture, equations, checkpoint compatibility, and recommended ablations.
