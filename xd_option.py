@@ -14,7 +14,7 @@ parser.add_argument('--prompt-postfix', default=10, type=int)
 parser.add_argument('--classes-num', default=7, type=int)
 
 parser.add_argument('--max-epoch', default=8, type=int)
-parser.add_argument('--model-path', default='model/model_xd.pth')
+parser.add_argument('--model-path', default='model/model_xd_taskaware.pth')
 
 parser.add_argument('--use-checkpoint', default=False, type=bool)
 parser.add_argument('--checkpoint-path', default='model/checkpoint.pth')
