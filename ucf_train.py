@@ -146,5 +146,5 @@ if __name__ == '__main__':
 
     test_dataset = UCFDataset(args.visual_length, args.test_list, True, label_map)
     test_loader = DataLoader(test_dataset, batch_size=1, shuffle=False)
-    model = MoeClipVAD(args.classes_num, args.embed_dim, args.visual_length, args.visual_width, args.visual_head, args.visual_layers, args.attn_window, args.prompt_prefix, args.prompt_postfix, args.moe_res_alpha, device)
+    model = MoeClipVAD(args.classes_num, args.embed_dim, args.visual_length, args.visual_width, args.visual_head, args.visual_layers, args.attn_window, args.prompt_prefix, args.prompt_postfix, args.moe_res_alpha, device, task_aware_gating=not args.disable_task_aware_gating)
     train(model, normal_loader, anomaly_loader, test_loader, args, label_map, device)
