@@ -167,7 +167,7 @@ class TaskAwareGate(nn.Module):
 
     def forward(self, base, delta2, delta3, text_features):
         if text_features is None:
-            return base.new_zeros(*base.shape[:2], 2), None
+            return base.new_zeros((*base.shape[:2], 2)), None
         if text_features.ndim != 2:
             raise ValueError(
                 f"text_features must have shape [num_prompts, embed_dim], got {text_features.shape}"
