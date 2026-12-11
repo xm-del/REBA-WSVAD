@@ -94,8 +94,9 @@ def train(model, train_loader, test_loader, args, label_map: dict, device):
     gtlabels = np.load(args.gt_label_path, allow_pickle=True)
 
     bidir = BiDirAlign(visual_width=args.visual_width, embed_dim=args.embed_dim, attn_tau=0.1, init_tau=0.07).to(device)
-    gate_params = [p for n, p in model.named_parameters() if n.startswith("moe_gate.")]
-    base_params = [p for n, p in model.named_parameters() if not n.startswith("moe_gate.")]
+    task_gate_prefixes = ("moe_gate.", "task_aware_gate.")
+    gate_params = [p for n, p in model.named_parameters() if n.startswith(task_gate_prefixes)]
+    base_params = [p for n, p in model.named_parameters() if not n.startswith(task_gate_prefixes)]
 
     optimizer = torch.optim.AdamW(
         [
