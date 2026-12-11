@@ -33,3 +33,5 @@ parser.add_argument('--gatelr_rate', default=5.0, type=float)
 
 
 
+
+parser.add_argument('--disable-task-aware-gating', action='store_true', help='Disable text-guided expert routing for ablation')
