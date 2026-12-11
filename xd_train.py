@@ -94,8 +94,9 @@ def train(model, train_loader, test_loader, args, label_map: dict, device):
     gtlabels = np.load(args.gt_label_path, allow_pickle=True)
 
     bidir = BiDirAlign(visual_width=args.visual_width, embed_dim=args.embed_dim, attn_tau=0.1, init_tau=0.07).to(device)
-    gate_params = [p for n, p in model.named_parameters() if n.startswith("moe_gate.")]
-    base_params = [p for n, p in model.named_parameters() if not n.startswith("moe_gate.")]
+    task_gate_prefixes = ("moe_gate.", "task_aware_gate.")
+    gate_params = [p for n, p in model.named_parameters() if n.startswith(task_gate_prefixes)]
+    base_params = [p for n, p in model.named_parameters() if not n.startswith(task_gate_prefixes)]
 
     optimizer = torch.optim.AdamW(
         [
@@ -217,6 +218,6 @@ if __name__ == '__main__':
     test_dataset = XDDataset(args.visual_length, args.test_list, True, label_map)
     test_loader = DataLoader(test_dataset, batch_size=1, shuffle=False)
 
-    model = MoeClipVAD(args.classes_num, args.embed_dim, args.visual_length, args.visual_width, args.visual_head, args.visual_layers, args.attn_window, args.prompt_prefix, args.prompt_postfix, args.res_alpha,device)
+    model = MoeClipVAD(args.classes_num, args.embed_dim, args.visual_length, args.visual_width, args.visual_head, args.visual_layers, args.attn_window, args.prompt_prefix, args.prompt_postfix, args.res_alpha, device, task_aware_gating=not args.disable_task_aware_gating)
     train(model, train_loader, test_loader, args, label_map, device)
 

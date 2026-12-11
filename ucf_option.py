@@ -14,7 +14,7 @@ parser.add_argument('--prompt-postfix', default=10, type=int)
 parser.add_argument('--classes-num', default=14, type=int)
 
 parser.add_argument('--max-epoch', default=8, type=int)
-parser.add_argument('--model-path', default='model/model_ucf.pth')
+parser.add_argument('--model-path', default='model/model_ucf_taskaware.pth')
 parser.add_argument('--use-checkpoint', default=False, type=bool)
 parser.add_argument('--checkpoint-path', default='model/checkpoint.pth')
 parser.add_argument('--batch-size', default=64, type=int)
@@ -33,3 +33,5 @@ parser.add_argument('--gatelr_rate', default=5.0, type=float)
 
 
 
+
+parser.add_argument('--disable-task-aware-gating', action='store_true', help='Disable text-guided expert routing for ablation')
