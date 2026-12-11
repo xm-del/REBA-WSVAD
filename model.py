@@ -140,6 +140,59 @@ class Transformer(nn.Module):
         return x
 
 
+class TaskAwareGate(nn.Module):
+    """
+    Text-guided task-aware routing for REBA's multi-scale residual experts.
+
+    Each temporal feature attends to the CLIP text prototypes (normal and
+    anomaly categories). The resulting task context adjusts the S2/S3
+    residual-expert logits while leaving the S1 backbone unchanged.
+    """
+    def __init__(self, visual_width: int, embed_dim: int, temperature: float = 0.07):
+        super().__init__()
+        self.temperature = float(temperature)
+        self.visual_proj = nn.Linear(visual_width, embed_dim, bias=False)
+        self.context_proj = nn.Linear(embed_dim, visual_width, bias=False)
+        self.mlp = nn.Sequential(
+            nn.Linear(visual_width * 4, visual_width),
+            QuickGELU(),
+            nn.Linear(visual_width, 2)
+        )
+        self.scale = nn.Parameter(torch.tensor(0.1))
+
+        # Start as the original REBA router; the task-aware correction is
+        # learned gradually from the existing weakly-supervised objectives.
+        nn.init.zeros_(self.mlp[-1].weight)
+        nn.init.zeros_(self.mlp[-1].bias)
+
+    def forward(self, base, delta2, delta3, text_features):
+        if text_features is None:
+            return base.new_zeros(*base.shape[:2], 2), None
+        if text_features.ndim != 2:
+            raise ValueError(
+                f"text_features must have shape [num_prompts, embed_dim], got {text_features.shape}"
+            )
+
+        query = F.normalize(self.visual_proj(base), dim=-1)
+        keys = F.normalize(text_features, dim=-1)
+        task_attention = torch.softmax(
+            torch.matmul(query, keys.transpose(0, 1)) / self.temperature,
+            dim=-1
+        )
+        task_context = torch.matmul(task_attention, text_features)
+        task_context = self.context_proj(task_context)
+
+        def norm(x):
+            return F.layer_norm(x, (x.size(-1),))
+
+        gate_input = torch.cat(
+            [norm(base), norm(delta2), norm(delta3), norm(task_context)],
+            dim=-1
+        )
+        task_delta = self.scale * self.mlp(gate_input)
+        return task_delta, task_attention
+
+
 class MoeClipVAD(nn.Module):
     def __init__(self,
                  num_class: int,
@@ -192,6 +245,9 @@ class MoeClipVAD(nn.Module):
                 self.moe_gate[-1].bias.data[0] = 2.0  # s=1
                 self.moe_gate[-1].bias.data[1] = -0.8  # s=2
                 self.moe_gate[-1].bias.data[2] = -1.2  # s=3
+
+        # Text-conditioned correction to the original visual-only MoE gate.
+        self.task_aware_gate = TaskAwareGate(visual_width, embed_dim)
 
         self.mlp1 = nn.Sequential(OrderedDict([
             ("c_fc", nn.Linear(visual_width, visual_width * 4)),
@@ -275,7 +331,7 @@ class MoeClipVAD(nn.Module):
             y_up = torch.cat([y_up, pad], dim=1)
         return y_up[:, :T, :]
 
-    def encode_video(self, images, padding_mask, lengths):
+    def encode_video(self, images, padding_mask, lengths, task_features=None):
 
         images = images.to(torch.float)
         device = images.device
@@ -312,6 +368,17 @@ class MoeClipVAD(nn.Module):
         # gate 输入 = [LN(y1), LN(d2), LN(d4)]
         gate_in = torch.cat([ln(y1), ln(d2), ln(d3)], dim=-1)  # [B,T,3D]
         gate_log = self.moe_gate(gate_in)  # [B,T,3]
+
+        # Task-aware semantic correction: each clip attends to the available
+        # CLIP class prompts, then adjusts only the residual S2/S3 routing.
+        task_delta, task_attention = self.task_aware_gate(y1, d2, d3, task_features)
+        gate_log = torch.cat(
+            [gate_log[..., :1], gate_log[..., 1:3] + task_delta],
+            dim=-1
+        )
+        self._last_task_attention = (
+            task_attention.detach() if task_attention is not None else None
+        )
 
         w23 = torch.softmax(gate_log[..., 1:3], dim=-1)  # [B,T,2]
         alpha = self.moe_res_alpha
@@ -355,10 +422,12 @@ class MoeClipVAD(nn.Module):
         return text_features
 
     def forward(self, visual, padding_mask, text, lengths):
-        visual_features = self.encode_video(visual, padding_mask, lengths)
-        logits1 = self.classifier(visual_features + self.mlp2(visual_features))
-
+        # Encode task prompts first so they can condition the expert router.
         text_features_ori = self.encode_textprompt(text)
+        visual_features = self.encode_video(
+            visual, padding_mask, lengths, task_features=text_features_ori
+        )
+        logits1 = self.classifier(visual_features + self.mlp2(visual_features))
 
         text_features = text_features_ori
         logits_attn = logits1.permute(0, 2, 1)
