@@ -294,7 +294,11 @@ if __name__ == '__main__':
 
     model = MoeClipVAD(args.classes_num, args.embed_dim, args.visual_length, args.visual_width, args.visual_head, args.visual_layers, args.attn_window, args.prompt_prefix, args.prompt_postfix, args.moe_res_alpha,device)
     model_param = torch.load(args.model_path)
-    model.load_state_dict(model_param)
+    missing, unexpected = model.load_state_dict(model_param, strict=False)
+    if missing:
+        print(f"Initialized new task-aware parameters: {missing}")
+    if unexpected:
+        print(f"Ignored checkpoint-only parameters: {unexpected}")
 
     test1(model, testdataloader, args.visual_length, prompt_text, gt, gtsegments, gtlabels, device)
 
