@@ -17,7 +17,6 @@ parser.add_argument('--max-epoch', default=8, type=int)
 parser.add_argument('--model-path', default='model/model_xd.pth')
 
 parser.add_argument('--use-checkpoint', default=False, type=bool)
-parser.add_argument('--pretrained-model', default=None, type=str, help='Optional existing REBA weights to initialize before training')
 parser.add_argument('--checkpoint-path', default='model/checkpoint.pth')
 parser.add_argument('--batch-size', default=128, type=int)
 parser.add_argument('--train-list', default='./list/xd_CLIP_rgb.csv')
