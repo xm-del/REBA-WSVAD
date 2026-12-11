@@ -67,6 +67,14 @@ python xd_train.py
 
 Evaluate with identical data splits, seeds, and training schedules:
 
+Use the CLI switch `--disable-task-aware-gating` on either training or test command to run the visual-only router baseline while keeping the same code version. For example:
+
+```bash
+python ucf_train.py --disable-task-aware-gating
+python xd_train.py --disable-task-aware-gating
+```
+
+
 1. Original REBA (visual-only `moe_gate`).
 2. REBA + task-aware gate (this branch).
 3. Optionally, task-aware gate without the original visual gate correction.
