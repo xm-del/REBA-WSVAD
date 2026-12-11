@@ -63,14 +63,6 @@ python ucf_train.py
 python xd_train.py
 ```
 
-To initialize from the released REBA weights and fine-tune the new task-aware gate, pass the existing checkpoint path:
-
-```bash
-python ucf_train.py --pretrained-model model/model_ucf.pth
-python xd_train.py --pretrained-model model/model_xd.pth
-```
-
-The legacy weights initialize the original REBA modules; the newly added task-aware output layer starts at zero and is learned during fine-tuning.
 
 ## Recommended ablation
 
