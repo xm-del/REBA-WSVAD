@@ -205,7 +205,8 @@ class MoeClipVAD(nn.Module):
                  prompt_prefix: int,
                  prompt_postfix: int,
                  moe_res_alpha: float,
-                 device):
+                 device,
+                 task_aware_gating: bool = True):
         super().__init__()
 
         self.num_class = num_class
@@ -217,6 +218,7 @@ class MoeClipVAD(nn.Module):
         self.prompt_postfix = prompt_postfix
         self.moe_res_alpha = moe_res_alpha
         self.device = device
+        self.task_aware_gating = bool(task_aware_gating)
 
         self.gelu = QuickGELU()
 
@@ -371,11 +373,14 @@ class MoeClipVAD(nn.Module):
 
         # Task-aware semantic correction: each clip attends to the available
         # CLIP class prompts, then adjusts only the residual S2/S3 routing.
-        task_delta, task_attention = self.task_aware_gate(y1, d2, d3, task_features)
-        gate_log = torch.cat(
-            [gate_log[..., :1], gate_log[..., 1:3] + task_delta],
-            dim=-1
-        )
+        if self.task_aware_gating:
+            task_delta, task_attention = self.task_aware_gate(y1, d2, d3, task_features)
+            gate_log = torch.cat(
+                [gate_log[..., :1], gate_log[..., 1:3] + task_delta],
+                dim=-1
+            )
+        else:
+            task_attention = None
         self._last_task_attention = (
             task_attention.detach() if task_attention is not None else None
         )
