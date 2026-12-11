@@ -67,11 +67,14 @@ python xd_train.py
 
 Evaluate with identical data splits, seeds, and training schedules:
 
-Use the CLI switch `--disable-task-aware-gating` on either training or test command to run the visual-only router baseline while keeping the same code version. For example:
+Use the CLI switch `--disable-task-aware-gating` on both the training and corresponding test commands to run the visual-only router baseline while keeping the same code version. For example:
 
 ```bash
 python ucf_train.py --disable-task-aware-gating
+python ucf_test.py --disable-task-aware-gating
+
 python xd_train.py --disable-task-aware-gating
+python xd_test.py --disable-task-aware-gating
 ```
 
 
