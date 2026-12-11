@@ -56,12 +56,14 @@ Thus S1 remains the stable base expert, while task semantics adapt the relative 
 - The UCF-Crime and XD-Violence training scripts place the new task-gate parameters in the existing gate learning-rate group.
 - The test scripts use `strict=False` when loading weights so that legacy REBA checkpoints remain loadable. Missing task-aware parameters are initialized by the model. For the new gate to improve results, fine-tune or train the model; simply loading an old checkpoint does not train the new module.
 
-Training commands remain the same when training from scratch:
+Train the modified model from a fresh initialization (no original REBA checkpoint is loaded):
 
 ```bash
 python ucf_train.py
 python xd_train.py
 ```
+
+The trained weights are saved to `model/model_ucf_taskaware.pth` and `model/model_xd_taskaware.pth`, respectively. These are outputs produced by the current training run, not pretrained inputs.
 
 
 ## Recommended ablation
